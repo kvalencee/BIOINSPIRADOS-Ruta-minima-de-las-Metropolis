@@ -1,429 +1,397 @@
-# -*- coding: utf-8 -*-
-"""p2_bionspirados - VERSIÓN CORRECTA según los PDFs
-
-Implementación EXACTA del Algoritmo Genético Híbrido según la práctica
-"""
-
 import random
-import math
 import numpy as np
-import matplotlib.pyplot as plt
-from collections import deque
-from tqdm import tqdm
 import time
+import matplotlib.pyplot as plt
 
+# DATOS DEL PROBLEMA
 costos = np.array([
-    #   NY     LA     CHI    HOU    PHX    PHI    SD     DAL    SF     AUS    LV
-    [0.00, 61.82, 18.54, 37.52, 54.08, 1.88, 59.98, 32.82, 69.42, 36.76, 60.26],  # NY
-    [61.82, 0.00, 50.84, 33.62, 7.50, 59.88, 2.76, 28.84, 7.78, 28.14, 5.80],  # LA
-    [18.54, 50.84, 0.00, 26.74, 43.38, 18.60, 49.28, 22.00, 58.70, 23.36, 49.30],  # Chicago
-    [37.52, 33.62, 26.74, 0.00, 26.16, 35.56, 32.06, 4.80, 41.50, 3.26, 32.08],  # Houston
-    [54.08, 7.50, 43.38, 26.16, 0.00, 52.06, 7.32, 21.38, 15.34, 20.68, 5.92],  # Phoenix
-    [1.88, 59.88, 18.60, 35.56, 52.06, 0.00, 57.96, 30.86, 67.38, 34.80, 58.30],  # Philadelphia
-    [59.98, 2.76, 49.28, 32.06, 7.32, 57.96, 0.00, 27.28, 10.62, 26.58, 6.76],  # San Diego
-    [32.82, 28.84, 22.00, 4.80, 21.38, 30.86, 27.28, 0.00, 36.72, 4.02, 27.30],  # Dallas
-    [69.42, 7.78, 58.70, 41.50, 15.34, 67.38, 10.62, 36.72, 0.00, 36.02, 12.14],  # San Francisco
-    [36.76, 28.14, 23.36, 3.26, 20.68, 34.80, 26.58, 4.02, 36.02, 0.00, 26.60],  # Austin
-    [60.26, 5.80, 49.30, 32.08, 5.92, 58.30, 6.76, 27.30, 12.14, 26.60, 0.00],  # Las Vegas
-], dtype=float)
+    [0.00, 61.82, 18.54, 37.52, 54.08, 1.88, 59.98, 32.82, 69.42, 36.76, 60.26],
+    [61.82, 0.00, 50.84, 33.62, 7.50, 59.88, 2.76, 28.84, 7.78, 28.14, 5.80],
+    [18.54, 50.84, 0.00, 26.74, 43.38, 18.60, 49.28, 22.00, 58.70, 23.36, 49.30],
+    [37.52, 33.62, 26.74, 0.00, 26.16, 35.56, 32.06, 4.80, 41.50, 3.26, 32.08],
+    [54.08, 7.50, 43.38, 26.16, 0.00, 52.06, 7.32, 21.38, 15.34, 20.68, 5.92],
+    [1.88, 59.88, 18.60, 35.56, 52.06, 0.00, 57.96, 30.86, 67.38, 34.80, 58.30],
+    [59.98, 2.76, 49.28, 32.06, 7.32, 57.96, 0.00, 27.28, 10.62, 26.58, 6.76],
+    [32.82, 28.84, 22.00, 4.80, 21.38, 30.86, 27.28, 0.00, 36.72, 4.02, 27.30],
+    [69.42, 7.78, 58.70, 41.50, 15.34, 67.38, 10.62, 36.72, 0.00, 36.02, 12.14],
+    [36.76, 28.14, 23.36, 3.26, 20.68, 34.80, 26.58, 4.02, 36.02, 0.00, 26.60],
+    [60.26, 5.80, 49.30, 32.08, 5.92, 58.30, 6.76, 27.30, 12.14, 26.60, 0.00]
+])
 
-n_ciudades = costos.shape[0]
-nombres = ["New York", "Los Angeles", "Chicago", "Houston", "Phoenix",
-           "Philadelphia", "San Diego", "Dallas", "San Francisco", "Austin", "Las Vegas"]
-
-# Ventanas de tiempo de la práctica (a,b). Para "sin ventanas" usaremos (-inf, inf)
 ventanas = [
-    (-np.inf, np.inf),  # New York
-    (50.0, 90.0),  # Los Angeles
-    (15.0, 25.0),  # Chicago
-    (30.0, 55.0),  # Houston
-    (15.0, 75.0),  # Phoenix
-    (5.0, 35.0),  # Philadelphia
-    (150.0, 200.0),  # San Diego
-    (25.0, 50.0),  # Dallas
-    (65.0, 100.0),  # San Francisco
-    (120.0, 150.0),  # Austin
-    (30.0, 85.0),  # Las Vegas
+    (-np.inf, np.inf),  # 0: New York
+    (50.0, 90.0),  # 1: Los Angeles
+    (15.0, 25.0),  # 2: Chicago
+    (30.0, 55.0),  # 3: Houston
+    (15.0, 75.0),  # 4: Phoenix
+    (5.0, 35.0),  # 5: Philadelphia
+    (150.0, 200.0),  # 6: San Diego
+    (25.0, 50.0),  # 7: Dallas
+    (65.0, 100.0),  # 8: San Francisco
+    (120.0, 150.0),  # 9: Austin
+    (30.0, 85.0)  # 10: Las Vegas
 ]
 
-# Coordenadas aproximadas para graficar (lat, lon) solo para visualización
-coord = {
-    "New York": (40.71, -74.00),
-    "Los Angeles": (34.05, -118.24),
-    "Chicago": (41.88, -87.63),
-    "Houston": (29.76, -95.37),
-    "Phoenix": (33.45, -112.07),
-    "Philadelphia": (39.95, -75.17),
-    "San Diego": (32.72, -117.16),
-    "Dallas": (32.78, -96.80),
-    "San Francisco": (37.77, -122.42),
-    "Austin": (30.27, -97.74),
-    "Las Vegas": (36.17, -115.14),
+nombres = ["NY", "LA", "CHI", "HOU", "PHX", "PHI", "SD", "DAL", "SF", "AUS", "LV"]
+n_ciudades = 11
+
+# Coordenadas (x, y) aproximadas para el gráfico
+coords_ciudades = {
+    "NY": (90, 60),
+    "LA": (10, 40),
+    "CHI": (70, 60),
+    "HOU": (60, 20),
+    "PHX": (20, 30),
+    "PHI": (88, 58),
+    "SD": (8, 35),
+    "DAL": (58, 30),
+    "SF": (5, 55),
+    "AUS": (55, 25),
+    "LV": (15, 45)
 }
-coords_array = np.array([coord[n] for n in nombres])
 
 
-# -----------------------------
-# Utilidades de ruta y aptitud
-# -----------------------------
-def costo_distancia_pura(ruta, costos):
-    s = 0.0
+# FUNCIÓN DE APTITUD (Según formulación del PDF)
+def calcular_aptitud_TSP_TW(ruta, costos, ventanas, lambda_pen=100):
+    n = len(ruta)
+    T = [0] * n
+    for i in range(1, n):
+        ciudad_anterior = ruta[i - 1]
+        ciudad_actual = ruta[i]
+        tiempo_viaje = costos[ciudad_anterior, ciudad_actual]
+        tiempo_llegada = T[i - 1] + tiempo_viaje
+        inicio_ventana = ventanas[ciudad_actual][0]
+        T[i] = max(inicio_ventana, tiempo_llegada)
+
+    tiempo_final = T[-1] + costos[ruta[-1], ruta[0]]
+    P = 0
+    for i in range(n):
+        fin_ventana = ventanas[ruta[i]][1]
+        g_i = T[i] - fin_ventana
+        if g_i > 0:
+            P += g_i ** 2
+    VFO = tiempo_final + lambda_pen * P
+    return VFO
+
+
+def calcular_aptitud_TSP_simple(ruta, costos):
+    costo = 0
     for i in range(len(ruta)):
-        a = ruta[i]
-        b = ruta[(i + 1) % len(ruta)]
-        s += costos[a, b]
-    return s
+        costo += costos[ruta[i], ruta[(i + 1) % len(ruta)]]
+    return costo
 
 
-def costo_con_ventanas(ruta, costos, ventanas, penalizacion_tardia=1e6):
-    tiempo = 0.0
-    total = 0.0
-    for i in range(len(ruta)):
-        a = ruta[i]
-        b = ruta[(i + 1) % len(ruta)]
-        tiempo += costos[a, b]
-        ini, fin = ventanas[b]
-        if tiempo < ini:
-            espera = ini - tiempo
-            tiempo += espera
-        if tiempo > fin:
-            return penalizacion_tardia + tiempo
-        total = tiempo
-    return total
-
-
-def aptitud_ruta(ruta, costos, usar_ventanas, ventanas):
-    if usar_ventanas:
-        return costo_con_ventanas(ruta, costos, ventanas)
-    else:
-        return costo_distancia_pura(ruta, costos)
-
-
-# -----------------------------
-# Operadores genéticos
-# -----------------------------
-def cruce_ciclo(p1, p2):
-    # Cycle Crossover (CX) que produce un solo hijo
-    n = len(p1)
+# OPERADOR: CYCLE CROSSOVER (CX)
+def cycle_crossover(padre1, padre2):
+    n = len(padre1)
     hijo = [-1] * n
-    usado = [False] * n
+    ciclo_actual = True
+    visitados = [False] * n
     idx = 0
-    ciclo = True
-    while not all(usado):
+    while not all(visitados):
         if hijo[idx] == -1:
-            inicio = p1[idx]
-            val = inicio
+            inicio = padre1[idx]
             while True:
-                hijo[idx] = p1[idx] if ciclo else p2[idx]
-                usado[idx] = True
-                val = p2[idx]
-                idx = p1.index(val)
-                if val == inicio:
+                if ciclo_actual:
+                    hijo[idx] = padre1[idx]
+                else:
+                    hijo[idx] = padre2[idx]
+                visitados[idx] = True
+                valor = padre2[idx]
+                idx = padre1.index(valor)
+                if valor == inicio:
                     break
-            ciclo = not ciclo
-        for j in range(n):
-            if not usado[j]:
-                idx = j
+            ciclo_actual = not ciclo_actual
+        for i in range(n):
+            if not visitados[i]:
+                idx = i
                 break
     return hijo
 
 
-def seleccion_torneo(poblacion, costos, usar_ventanas, ventanas, k=3):
-    indices = random.sample(range(len(poblacion)), k)
-    mejor = None
-    mejor_idx = None
-    for i in indices:
-        f = aptitud_ruta(poblacion[i], costos, usar_ventanas, ventanas)
-        if (mejor is None) or (f < mejor):
-            mejor = f
-            mejor_idx = i
-    return mejor_idx
-
-
-def mutacion_intercambio(ruta):
-    a, b = random.sample(range(len(ruta)), 2)
-    ruta[a], ruta[b] = ruta[b], ruta[a]
-
-
-def vecino_mas_cercanos(i, costos, m):
-    """Regresa índices de m ciudades más cercanas a i (excluyendo i)"""
-    dist = costos[i].copy()
-    orden = np.argsort(dist)
-    cercanos = [j for j in orden if j != i][:m]
-    return cercanos
-
-
-def remocion_abruptos(ruta, costos, usar_ventanas, ventanas, m=3):
+# ### FUNCIÓN CORREGIDA ###
+# HEURÍSTICA: REMOCIÓN DE ABRUPTOS (CORREGIDA)
+def remocion_abruptos(ruta, costos, ventanas, usar_ventanas, m=3):
     """
-    IMPLEMENTACIÓN CORRECTA según el PDF:
-
-    Paso 1: Se crea una lista (NEARLIST) que contiene las m ciudades más cercanas a una ciudad actual.
-    Paso 2: Se saca la ciudad actual de su posición y se inserta antes y después de
-            UNA de las ciudades del NEARLIST (seleccionada ALEATORIAMENTE)
-    Paso 3: Se calcula el costo de la nueva longitud del recorrido para cada caso.
-    Paso 4: Si alguna de las nuevas rutas mejora la ruta original,
-            la nueva ruta sustituye a la ruta original en la población.
-    Paso 5: Los pasos anteriores se repiten para cada ciudad en el recorrido.
+    Implementación CORREGIDA según el PDF.
+    Prueba la inserción en TODAS las 'm' ciudades cercanas, no solo en una al azar.
     """
     n = len(ruta)
-    ruta_actual = ruta[:]
-    costo_actual = aptitud_ruta(ruta_actual, costos, usar_ventanas, ventanas)
+    mejor_ruta = ruta[:]  # Empezamos con la ruta actual
 
-    # Paso 5: Repetir para cada ciudad en el recorrido
-    for pos in range(n):
-        ciudad = ruta_actual[pos]
+    # Obtenemos el costo de la ruta actual
+    if usar_ventanas:
+        mejor_costo = calcular_aptitud_TSP_TW(mejor_ruta, costos, ventanas)
+    else:
+        mejor_costo = calcular_aptitud_TSP_simple(mejor_ruta, costos)
 
-        # Paso 1: Crear NEARLIST con las m ciudades más cercanas
-        cercanos = vecino_mas_cercanos(ciudad, costos, m)
+    # Iteramos sobre cada ciudad en la ruta para intentar moverla
+    for pos_ciudad in range(n):
+        ciudad_a_mover = mejor_ruta[pos_ciudad]
 
-        # Paso 2: Seleccionar ALEATORIAMENTE una ciudad del NEARLIST
-        if len(cercanos) == 0:
-            continue
-        ciudad_cercana = random.choice(cercanos)
+        # Encontrar las m ciudades más cercanas a 'ciudad_a_mover'
+        distancias = costos[ciudad_a_mover].copy()
+        indices_ordenados = np.argsort(distancias)
+        ciudades_cercanas = [c for c in indices_ordenados if c != ciudad_a_mover][:m]
 
-        # Sacar la ciudad actual de su posición
-        ruta_sin_ciudad = ruta_actual[:]
-        ruta_sin_ciudad.pop(pos)
+        # Remover la ciudad de su posición actual
+        # Esta ruta_temp se irá actualizando si encontramos mejoras
+        ruta_temp = mejor_ruta[:]
+        ruta_temp.pop(pos_ciudad)
 
-        # Buscar posición de la ciudad cercana en la ruta sin la ciudad actual
-        if ciudad_cercana not in ruta_sin_ciudad:
-            continue
-        pos_cercana = ruta_sin_ciudad.index(ciudad_cercana)
+        pos_original_para_comparar = pos_ciudad  # Guardamos la posición original
 
-        # Paso 3: Insertar antes y después, calcular costos
-        # Insertar ANTES de la ciudad cercana
-        ruta_antes = ruta_sin_ciudad[:pos_cercana] + [ciudad] + ruta_sin_ciudad[pos_cercana:]
-        costo_antes = aptitud_ruta(ruta_antes, costos, usar_ventanas, ventanas)
+        # Probar insertar cerca de CADA una de las 'm' ciudades cercanas
+        for ciudad_cercana in ciudades_cercanas:
 
-        # Insertar DESPUÉS de la ciudad cercana
-        ruta_despues = ruta_sin_ciudad[:pos_cercana + 1] + [ciudad] + ruta_sin_ciudad[pos_cercana + 1:]
-        costo_despues = aptitud_ruta(ruta_despues, costos, usar_ventanas, ventanas)
+            # Si la ciudad cercana todavía está en la ruta
+            if ciudad_cercana in ruta_temp:
+                pos_cercana_en_temp = ruta_temp.index(ciudad_cercana)
 
-        # Paso 4: Si alguna mejora, sustituir
-        if costo_antes < costo_actual:
-            ruta_actual = ruta_antes
-            costo_actual = costo_antes
-        elif costo_despues < costo_actual:
-            ruta_actual = ruta_despues
-            costo_actual = costo_despues
+                # --- Prueba 1: Insertar ANTES ---
+                ruta_prueba_antes = ruta_temp[:pos_cercana_en_temp] + [ciudad_a_mover] + ruta_temp[pos_cercana_en_temp:]
 
-    return ruta_actual
+                if usar_ventanas:
+                    costo_antes = calcular_aptitud_TSP_TW(ruta_prueba_antes, costos, ventanas)
+                else:
+                    costo_antes = calcular_aptitud_TSP_simple(ruta_prueba_antes, costos)
+
+                # Si es mejor, actualizamos la 'mejor_ruta'
+                if costo_antes < mejor_costo:
+                    mejor_costo = costo_antes
+                    mejor_ruta = ruta_prueba_antes[:]
+                    # Actualizamos ruta_temp para la siguiente prueba
+                    ruta_temp = mejor_ruta[:]
+                    ruta_temp.pop(ruta_temp.index(ciudad_a_mover))
+
+                # --- Prueba 2: Insertar DESPUÉS ---
+                # Volvemos a encontrar la posición por si 'ruta_temp' cambió
+                pos_cercana_en_temp = ruta_temp.index(ciudad_cercana)
+                ruta_prueba_despues = ruta_temp[:pos_cercana_en_temp + 1] + [ciudad_a_mover] + ruta_temp[
+                    pos_cercana_en_temp + 1:]
+
+                if usar_ventanas:
+                    costo_despues = calcular_aptitud_TSP_TW(ruta_prueba_despues, costos, ventanas)
+                else:
+                    costo_despues = calcular_aptitud_TSP_simple(ruta_prueba_despues, costos)
+
+                # Si es mejor, actualizamos la 'mejor_ruta'
+                if costo_despues < mejor_costo:
+                    mejor_costo = costo_despues
+                    mejor_ruta = ruta_prueba_despues[:]
+                    # Actualizamos ruta_temp para la siguiente prueba
+                    ruta_temp = mejor_ruta[:]
+                    ruta_temp.pop(ruta_temp.index(ciudad_a_mover))
+
+    # Devolvemos la mejor ruta encontrada después de todas las iteraciones
+    return mejor_ruta
 
 
-# -----------------------------
-# Algoritmo Genético Híbrido
-# -----------------------------
-def algoritmo_genetico_hibrido(costos, usar_ventanas, ventanas,
-                               tam_pobl=60, generaciones=100,
-                               prob_mut=0.20, prob_mezcla=0.10,
-                               m_abruptos=3, semilla=None):
-    if semilla is not None:
-        random.seed(semilla)
-        np.random.seed(semilla)
+# *** FUNCIÓN PLOT_RUTA ***
+def plot_ruta(ruta, nombres, coords, titulo_archivo):
+    plt.figure(figsize=(12, 8))
 
-    n = costos.shape[0]
+    ruta_coords = [coords[nombres[i]] for i in ruta]
+    ruta_x = [c[0] for c in ruta_coords]
+    ruta_y = [c[1] for c in ruta_coords]
 
-    # PASO 1: Generación aleatoria de la población inicial
-    print("   ⚙️  Generando población inicial...")
+    ruta_x.append(ruta_x[0])
+    ruta_y.append(ruta_y[0])
+
+    for ciudad, (x, y) in coords.items():
+        plt.scatter(x, y, c='red', s=100)
+        plt.text(x + 0.5, y + 0.5, ciudad, fontsize=12)
+
+    plt.plot(ruta_x, ruta_y, 'b-', label='Ruta del agente')
+
+    plt.scatter(ruta_x[0], ruta_y[0], c='green', s=200, label=f'Inicio ({nombres[ruta[0]]})', zorder=5)
+
+    plt.title(f"Mejor Ruta Encontrada: {titulo_archivo}")
+    plt.xlabel("Coordenada X (simulada)")
+    plt.ylabel("Coordenada Y (simulada)")
+    plt.legend()
+    plt.grid(True)
+
+    plt.savefig(titulo_archivo)
+    plt.close()
+    print(f"\n  Gráfico guardado en: {titulo_archivo}")
+
+
+# ALGORITMO GENÉTICO HÍBRIDO (EXACTO SEGÚN PDF)
+def algoritmo_genetico_hibrido(usar_ventanas=True, tam_poblacion=60, num_generaciones=100,
+                               prob_mezcla=0.1, m_abruptos=3):
+    print(f"\n{'=' * 60}")
+    print(f"  ALGORITMO GENÉTICO HÍBRIDO - TSP{'‑TW' if usar_ventanas else ''}")
+    print(f"{'=' * 60}")
+
+    # PASO 1: Generación aleatoria de población inicial
+    print("\n▶ PASO 1: Generando población inicial...")
     poblacion = []
-    for _ in range(tam_pobl):
-        ruta = list(range(n))
+    for i in range(tam_poblacion):
+        ruta = list(range(n_ciudades))
         random.shuffle(ruta)
         poblacion.append(ruta)
 
-    # PASO 2: Aplicar Remoción de Abruptos a todas las rutas en la población inicial
-    print("   ⚙️  Aplicando Remoción de Abruptos a población inicial...")
-    poblacion_mejorada = []
-    for r in tqdm(poblacion, desc="      Mejorando", leave=False, ncols=70):
-        poblacion_mejorada.append(remocion_abruptos(r, costos, usar_ventanas, ventanas, m_abruptos))
-    poblacion = poblacion_mejorada
+    aptitudes = []
+    for ruta in poblacion:
+        if usar_ventanas:
+            apt = calcular_aptitud_TSP_TW(ruta, costos, ventanas)
+        else:
+            apt = calcular_aptitud_TSP_simple(ruta, costos)
+        aptitudes.append(apt)
+    mejor_inicial = min(aptitudes)
+    print(f"  Mejor aptitud inicial (antes de heurística): {mejor_inicial:.2f}")
 
-    # Ciclo principal
-    mejor_global = None
-    mejor_valor = float('inf')
+    # PASO 2: Aplicar Remoción de Abruptos a toda la población inicial
+    print("\n▶ PASO 2: Aplicando Remoción de Abruptos (CORREGIDA) a población inicial...")
+    for i in range(len(poblacion)):
+        poblacion[i] = remocion_abruptos(poblacion[i], costos, ventanas, usar_ventanas, m_abruptos)
 
-    # PASO 6: Repetir pasos 3, 4, y 5 hasta el final del número especificado de generaciones
-    pbar = tqdm(range(generaciones), desc="   🧬 Evolución", unit="gen", ncols=80)
+    aptitudes = []
+    for ruta in poblacion:
+        if usar_ventanas:
+            apt = calcular_aptitud_TSP_TW(ruta, costos, ventanas)
+        else:
+            apt = calcular_aptitud_TSP_simple(ruta, costos)
+        aptitudes.append(apt)
+    mejor_despues_paso2 = min(aptitudes)
+    print(f"  Mejor aptitud (después de heurística): {mejor_despues_paso2:.2f}")
 
-    for g in pbar:
+    mejor_global = poblacion[np.argmin(aptitudes)]  # Iniciar con el mejor de la pob. inicial
+    mejor_aptitud_global = mejor_despues_paso2
+
+    # PASO 6: Repetir pasos 3-5 por número de generaciones
+    print(f"\n▶ PASO 6: Ejecutando {num_generaciones} generaciones...")
+
+    for gen in range(num_generaciones):
         nueva_poblacion = []
+        while len(nueva_poblacion) < tam_poblacion:
 
-        # PASO 3: Selección, cruce, y mejora
-        while len(nueva_poblacion) < tam_pobl:
-            # Selección de padres aleatoriamente (por torneo)
-            i1 = seleccion_torneo(poblacion, costos, usar_ventanas, ventanas)
-            i2 = seleccion_torneo(poblacion, costos, usar_ventanas, ventanas)
-            p1 = poblacion[i1]
-            p2 = poblacion[i2]
+            # PASO 3: Selección, cruce y mejora
+            idx1, idx2 = random.sample(range(len(poblacion)), 2)
+            padre1 = poblacion[idx1]
+            padre2 = poblacion[idx2]
 
-            # Aplicar Cycle crossover (CX) y generar UN descendiente
-            hijo = cruce_ciclo(p1, p2)
+            descendiente = cycle_crossover(padre1, padre2)
 
-            # Evaluar aptitud del descendiente
-            # (se evalúa implícitamente en el paso 4)
+            # Aplicar Remoción de Abruptos al descendiente
+            descendiente = remocion_abruptos(descendiente, costos, ventanas, usar_ventanas, m_abruptos)
 
-            # Aplicar la heurística "Remoción de Abruptos" al descendiente
-            hijo = remocion_abruptos(hijo, costos, usar_ventanas, ventanas, m_abruptos)
+            # Re-evaluar después de mejora
+            if usar_ventanas:
+                apt_desc = calcular_aptitud_TSP_TW(descendiente, costos, ventanas)
+                apt_p1 = calcular_aptitud_TSP_TW(padre1, costos, ventanas)
+                apt_p2 = calcular_aptitud_TSP_TW(padre2, costos, ventanas)
+            else:
+                apt_desc = calcular_aptitud_TSP_simple(descendiente, costos)
+                apt_p1 = calcular_aptitud_TSP_simple(padre1, costos)
+                apt_p2 = calcular_aptitud_TSP_simple(padre2, costos)
 
-            # PASO 4: Ordenar padres y descendiente según aptitud
-            # y pasar los dos mejores a la siguiente generación
-            familia = [p1, p2, hijo]
-            familia.sort(key=lambda r: aptitud_ruta(r, costos, usar_ventanas, ventanas))
-            nueva_poblacion.extend(familia[:2])
+            # PASO 4: Ordenar familia y pasar los DOS mejores
+            familia = [(padre1, apt_p1), (padre2, apt_p2), (descendiente, apt_desc)]
+            familia.sort(key=lambda x: x[1])
+            nueva_poblacion.append(familia[0][0])
+            if len(nueva_poblacion) < tam_poblacion:
+                nueva_poblacion.append(familia[1][0])
 
-        # PASO 5: Generar una ruta aleatoria bajo cierta prob e insertarla en la población
-        # (Mutación con probabilidad prob_mezcla)
+        # PASO 5: Generar ruta aleatoria bajo cierta probabilidad
         for i in range(len(nueva_poblacion)):
             if random.random() < prob_mezcla:
-                ale = list(range(n))
-                random.shuffle(ale)
-                nueva_poblacion[i] = ale
+                ruta_aleatoria = list(range(n_ciudades))
+                random.shuffle(ruta_aleatoria)
+                # Aplicamos heurística también a la ruta aleatoria
+                ruta_aleatoria = remocion_abruptos(ruta_aleatoria, costos, ventanas, usar_ventanas, m_abruptos)
+                nueva_poblacion[i] = ruta_aleatoria
 
-        # Evaluar mejor global
-        for r in nueva_poblacion:
-            f = aptitud_ruta(r, costos, usar_ventanas, ventanas)
-            if f < mejor_valor:
-                mejor_valor = f
-                mejor_global = r[:]
+        poblacion = nueva_poblacion[:tam_poblacion]
 
-        poblacion = nueva_poblacion
+        # Buscar mejor de la generación
+        for ruta in poblacion:
+            if usar_ventanas:
+                apt = calcular_aptitud_TSP_TW(ruta, costos, ventanas)
+            else:
+                apt = calcular_aptitud_TSP_simple(ruta, costos)
 
-        # Actualizar barra de progreso
-        pbar.set_postfix({'💰 Mejor': f'{mejor_valor:.2f}'})
+            if apt < mejor_aptitud_global:
+                mejor_aptitud_global = apt
+                mejor_global = ruta[:]
 
-    pbar.close()
-    return mejor_global, mejor_valor
+        if (gen + 1) % 20 == 0:
+            print(f"  Generación {gen + 1:3d}: Mejor = {mejor_aptitud_global:.2f}")
 
-
-# -----------------------------
-# Experimentos
-# -----------------------------
-def ejecutar_experimentos(usar_ventanas, repeticiones=5, generaciones=100, semilla_base=123):
-    resultados = []
-    mejores_rutas = []
-    print(f"\n{'=' * 70}")
-    print(f"  Ejecutando {repeticiones} corridas {'CON' if usar_ventanas else 'SIN'} ventanas de tiempo")
-    print(f"  ({generaciones} generaciones por corrida)")
-    print(f"{'=' * 70}\n")
-
-    for i in range(repeticiones):
-        print(f"\n🔄 CORRIDA {i + 1}/{repeticiones}")
-        print("-" * 70)
-        sem = semilla_base + i
-
-        inicio = time.time()
-        ruta, valor = algoritmo_genetico_hibrido(
-            costos=costos,
-            usar_ventanas=usar_ventanas,
-            ventanas=ventanas if usar_ventanas else [(-np.inf, np.inf)] * n_ciudades,
-            tam_pobl=60,
-            generaciones=generaciones,
-            prob_mut=0.20,
-            prob_mezcla=0.10,
-            m_abruptos=3,
-            semilla=sem
-        )
-        fin = time.time()
-
-        resultados.append(valor)
-        mejores_rutas.append(ruta)
-        print(f"   ✅ Resultado: {valor:.4f} | ⏱️  Tiempo: {fin - inicio:.1f}s")
-
-    return resultados, mejores_rutas
+    return mejor_global, mejor_aptitud_global
 
 
-def imprimir_resumen(resultados, titulo):
-    arr = np.array(resultados, dtype=float)
-    print("\n" + "=" * 70)
-    print(f"   📊 {titulo}")
-    print("=" * 70)
-    print(f"  🏆 Mejor:     {arr.min():.4f}")
-    print(f"  📊 Promedio:  {arr.mean():.4f}")
-    print(f"  📉 Peor:      {arr.max():.4f}")
-    print(f"  📏 Desv.Est:  {arr.std():.4f}")
-    print("=" * 70)
+# FUNCIÓN PRINCIPAL
+def main():
+    print("\n" + "=" * 60)
+    print("  TSP-TW: ALGORITMO GENÉTICO HÍBRIDO (CÓDIGO CORREGIDO)")
+    print("=" * 60)
+
+    N_CORRIDAS = 5  # Como pide la práctica
+
+    # --- Experimento 1: CON ventanas de tiempo ---
+    print("\n\n🔴 EXPERIMENTO 1: CON VENTANAS DE TIEMPO")
+    print("-" * 60)
+    resultados_tw = []
+    mejor_ruta_tw = None
+    mejor_aptitud_tw = float('inf')
+    for corrida in range(N_CORRIDAS):
+        print(f"\nCorrida {corrida + 1}/{N_CORRIDAS}:")
+        mejor, aptitud = algoritmo_genetico_hibrido(usar_ventanas=True)
+        resultados_tw.append(aptitud)
+        if aptitud < mejor_aptitud_tw:
+            mejor_aptitud_tw = aptitud
+            mejor_ruta_tw = mejor
+        print(f"\n✅ Resultado corrida {corrida + 1}: {aptitud:.2f}")
+        print(f"Ruta: {' → '.join([nombres[c] for c in mejor])}")
+
+    resultados_tw = np.array(resultados_tw)
+    print(f"\n📊 ESTADÍSTICAS CON VENTANAS:")
+    print(f"  Mejor:      {resultados_tw.min():.2f}")
+    print(f"  Promedio:   {resultados_tw.mean():.2f}")
+    print(f"  Peor:       {resultados_tw.max():.2f}")
+    print(f"  Desv. Est:  {resultados_tw.std():.2f}")
+    print(f"  Mejor Ruta Global: {' → '.join([nombres[c] for c in mejor_ruta_tw])}")
+
+    # --- Experimento 2: SIN ventanas de tiempo ---
+    print("\n\n🟢 EXPERIMENTO 2: SIN VENTANAS DE TIEMPO")
+    print("-" * 60)
+    resultados_sin = []
+    mejor_ruta_sin = None
+    mejor_aptitud_sin = float('inf')
+    for corrida in range(N_CORRIDAS):
+        print(f"\nCorrida {corrida + 1}/{N_CORRIDAS}:")
+        mejor, aptitud = algoritmo_genetico_hibrido(usar_ventanas=False)
+        resultados_sin.append(aptitud)
+        if aptitud < mejor_aptitud_sin:
+            mejor_aptitud_sin = aptitud
+            mejor_ruta_sin = mejor
+        print(f"\n✅ Resultado corrida {corrida + 1}: {aptitud:.2f}")
+        print(f"Ruta: {' → '.join([nombres[c] for c in mejor])}")
+
+    resultados_sin = np.array(resultados_sin)
+    print(f"\n📊 ESTADÍSTICAS SIN VENTANAS:")
+    print(f"  Mejor:      {resultados_sin.min():.2f}")
+    print(f"  Promedio:   {resultados_sin.mean():.2f}")
+    print(f"  Peor:       {resultados_sin.max():.2f}")
+    print(f"  Desv. Est:  {resultados_sin.std():.2f}")
+    print(f"  Mejor Ruta Global: {' → '.join([nombres[c] for c in mejor_ruta_sin])}")
+
+    # --- GENERACIÓN DE GRÁFICOS ---
+    print("\n\n🖼️  GENERANDO GRÁFICOS DE MEJORES RUTAS...")
+    try:
+        plot_ruta(mejor_ruta_tw, nombres, coords_ciudades, "ruta_optima_CON_TW_corregida.png")
+        plot_ruta(mejor_ruta_sin, nombres, coords_ciudades, "ruta_optima_SIN_TW_corregida.png")
+        print("Gráficos corregidos generados con éxito.")
+    except Exception as e:
+        print(f"Error al generar gráficos: {e}")
+        print("Asegúrate de tener matplotlib instalado: pip install matplotlib")
+
+    print("\n" + "=" * 60)
+    print("  FIN DE EXPERIMENTOS")
+    print("=" * 60)
 
 
-def mostrar_ruta(ruta, titulo):
-    x = coords_array[:, 1]
-    y = coords_array[:, 0]
-    plt.figure(figsize=(12, 9))
-    plt.scatter(x, y, s=150, c='red', zorder=5, edgecolors='black', linewidth=2)
-    for i, name in enumerate(nombres):
-        plt.text(x[i] + 0.8, y[i] + 0.8, name, fontsize=10, fontweight='bold',
-                 bbox=dict(boxstyle='round,pad=0.3', facecolor='yellow', alpha=0.7))
-
-    # dibujar ruta
-    for i in range(len(ruta)):
-        a = ruta[i]
-        b = ruta[(i + 1) % len(ruta)]
-        plt.plot([x[a], x[b]], [y[a], y[b]], 'b-', linewidth=2.5, alpha=0.6)
-        mid_x = (x[a] + x[b]) / 2
-        mid_y = (y[a] + y[b]) / 2
-        dx = x[b] - x[a]
-        dy = y[b] - y[a]
-        plt.arrow(mid_x, mid_y, dx * 0.1, dy * 0.1, head_width=0.8, head_length=0.5,
-                  fc='blue', ec='blue', alpha=0.5, linewidth=1.5)
-
-    plt.title(titulo, fontsize=16, fontweight='bold', pad=20)
-    plt.xlabel("Longitud", fontsize=13)
-    plt.ylabel("Latitud", fontsize=13)
-    plt.grid(True, alpha=0.3, linestyle='--')
-    plt.tight_layout()
-
-    filename = f"{titulo.replace(' ', '_')}.png"
-    plt.savefig(filename, dpi=150, bbox_inches='tight')
-    plt.close()
-    print(f"   ✅ Gráfico guardado: {filename}")
-
-
-# -----------------------------
-# PROGRAMA PRINCIPAL
-# -----------------------------
 if __name__ == "__main__":
-    print("\n" + "=" * 70)
-    print("  🧬 ALGORITMO GENÉTICO HÍBRIDO PARA TSP-TW")
-    print("  📚 Práctica 2 - Algoritmos Bioinspirados")
-    print("  ✅ Implementación según PDFs de la clase")
-    print("=" * 70)
-
-    inicio_total = time.time()
-
-    # EXPERIMENTO 1: Con ventanas de tiempo
-    print("\n\n" + "🔴" * 35)
-    print("  EXPERIMENTO 1: CON VENTANAS DE TIEMPO")
-    print("🔴" * 35)
-    res_tw, rutas_tw = ejecutar_experimentos(usar_ventanas=True, repeticiones=5, generaciones=100, semilla_base=1000)
-    imprimir_resumen(res_tw, "RESULTADOS CON VENTANAS DE TIEMPO")
-    mejor_idx_tw = int(np.argmin(res_tw))
-    print(f"\n  🏆 Mejor ruta encontrada:")
-    ruta_str = ' → '.join([nombres[i] for i in rutas_tw[mejor_idx_tw]])
-    print(f"     {ruta_str}")
-    print(f"\n  💰 Costo total: {res_tw[mejor_idx_tw]:.4f}")
-
-    # EXPERIMENTO 2: Sin ventanas de tiempo
-    print("\n\n" + "🟢" * 35)
-    print("  EXPERIMENTO 2: SIN VENTANAS DE TIEMPO")
-    print("🟢" * 35)
-    res_no, rutas_no = ejecutar_experimentos(usar_ventanas=False, repeticiones=5, generaciones=100, semilla_base=2000)
-    imprimir_resumen(res_no, "RESULTADOS SIN VENTANAS DE TIEMPO")
-    mejor_idx_no = int(np.argmin(res_no))
-    print(f"\n  🏆 Mejor ruta encontrada:")
-    ruta_str = ' → '.join([nombres[i] for i in rutas_no[mejor_idx_no]])
-    print(f"     {ruta_str}")
-    print(f"\n  💰 Costo total: {res_no[mejor_idx_no]:.4f}")
-
-    # Graficar mejores soluciones
-    print("\n\n" + "📊" * 35)
-    print("  GENERANDO GRÁFICOS")
-    print("📊" * 35)
-    mostrar_ruta(rutas_tw[mejor_idx_tw], "Mejor_ruta_CON_ventanas")
-    mostrar_ruta(rutas_no[mejor_idx_no], "Mejor_ruta_SIN_ventanas")
-
-    fin_total = time.time()
-    tiempo_total = fin_total - inicio_total
-
-    print("\n\n" + "=" * 70)
-    print(f"  ✅ EXPERIMENTOS COMPLETADOS")
-    print(f"  ⏱️  Tiempo total de ejecución: {tiempo_total / 60:.2f} minutos ({tiempo_total:.1f}s)")
-    print("=" * 70 + "\n")
+    main()
